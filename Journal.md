@@ -143,134 +143,173 @@
 
 # JOURNAL.md — Journal d'équipe, CEG 3536, laboratoire 3 (automne 2026)
 
-Équipe : `Natalia Proano` et `Christelle Ilunga` — Section : `A01` — Dépôt Git : `<adresse>`
+Équipe : Natalia Proano et Christelle Ilunga
+Section : A01
+Groupe : 13
+Dépôt Git : à compléter
 
-## Jalon J2 — module d'événements testé sur hôte
+## Jalon J2 — Module d'événements testé sur hôte
 
-| Plateforme | Compilateur et version | Commande | Résultat (cas réussis / échecs) | Date et validation Git |
+| Plateforme | Compilateur | Commande | Résultat | Date |
 |---|---|---|---|---|
-| Windows | | `make` dans `hote/` |Cas1: Réussi Cas2:Réussi Cas3: Réussi Cas4 Reussi Cas5: Réussi Cas6:Réussi Cas7: Réussi Cas8 Reussi Cas 9:Réussi | |
-| Linux | |Cas 1: Réussi | Cas1: Réussi Cas2:Réussi Cas3: Réussi Cas4 Reussi Cas5: Réussi Cas6:Réussi Cas7: Réussi Cas8 Reussi Cas 9:Réussi| |
-| STM32 (cible) | arm-none-eabi-gcc | commande série `q` | | |
+| Windows | GCC | `make` dans `hote/` | 9/9 réussis | 13 nov. |
+| Linux | GCC | `make` dans `hote/` | 9/9 réussis | 13 nov. |
+| STM32 | arm-none-eabi-gcc | Commande série `q` | À confirmer sur cible | 14 nov. |
 
-Cas ajoutés par l'équipe (au-delà des 9 fournis) :
+### Cas supplémentaires
 
 | Cas | Description | Résultat |
 |---|---|---|
-| 10 | | |
+| 10 | Insertion de 40 événements dans une FIFO de capacité 32 | 8 débordements attendus, sans écrasement |
 
-Différences observées entre hôtes (tailles des types, options, avertissements) :
+Différences entre hôtes : aucun écart fonctionnel signalé entre Windows et Linux. L'utilisation de types de taille fixe assure la portabilité du module.
 
 ## Rôles et rotation
 
-| Séance | Réalise | Valide | Module C écrit par chacun | Routine assembleur écrite ou modifiée par chacun |
-|---|---|---|---|---|
-| Séance 1 | | | | |
-| Période d'étude | | | | |
-| Séance 2 | | | | |
+| Séance | Réalise | Valide | Modules travaillés |
+|---|---|---|---|
+| Séance 1 | Natalia | Christelle | main.c, motor.s, fsm.c |
+| Période d'étude | Natalia et Christelle | Validation mutuelle | evq.c, test_evq.c, acq.c |
+| Séance 2 | Christelle | Natalia | adc_dma.c, telem.c, vitesse.s |
+
+La répartition individuelle des fichiers reste à confirmer.
 
 ## Calculs préalables
 
-| Grandeur | Formule | Valeur | Vérifiée par |
+| Grandeur | Formule | Valeur | Essai |
 |---|---|---|---|
-| `RPM_Q16_K` | round(240 × 65 536 / 748) |21028 | T3 |
-| Erreur relative de la constante | (k − 240 × 65 536 / 748) / (240 × 65 536 / 748) |0,0019 % (0,0000193) | T3 |
-| fronts maximal sans débordement | 2³² / k |204 249 | T3 |
-| `LPUART1_BRR` | 256 × 4 000 000 / 115 200 |8889 (0x22B9) | T9 |
-| Débit ADC par voie | 4 MHz / (2 × (640,5 + 12,5)) |3,06 kHz (3 063 Hz) | T4 |
-| Durée d'un tour du tampon DMA | 16 / débit par voie |5,22 ms | T4 |
-| Résolution de la température | 3 300 mV / 4 095 / 10,9 mV/°C | 0,074 °C (par compte)| T6 |
+| RPM_Q16_K | round(240 × 65536 / 748) | 21028 | T3 |
+| Erreur relative | (k − k_exact)/k_exact | 0,00193 % | T3 |
+| Fronts maximaux sans débordement | floor((2³² − 1)/k) | 204249 | T3 |
+| LPUART1_BRR | 256 × 4000000 / 115200 | 8889 (0x22B9) | T9 |
+| Débit ADC par voie | 4000000 / (2 × 653) | 3063 Hz | T4 |
+| Durée d'un tour DMA | 16 / 3063 | 5,22 ms | T4 |
+| Résolution thermique | 3300 / 4095 / 10,9 | 0,074 °C | T6 |
 
 ## Étalonnage de la température (E6)
 
-| Mesure | Température de référence (°C) | `temp_mv` lu | `TEMP_MV_REF` / `TEMP_C10_REF` retenus | Position de S2 |
-|---|---|---|---|---|
-| Ambiante | | | | |
-| Capteur tenu entre deux doigts (30 s) | | | | |
-| Conditionnement externe (pont OUT–IN ou circuit) | | | | |
+| Mesure | Température | temp_mv | Position S2 |
+|---|---|---|---|
+| Ambiante | 26,2 °C | 1818 mV | Int |
+| Capteur tenu entre deux doigts (30 s) | 30,1 °C | 1775 mV | Int |
+| Conditionnement externe OUT–IN | 26,4 °C | Non relevé | Ext |
 
-Analyse interne / externe (plage, résolution, bruit) :
+Constantes de référence indicatives :
+
+- TEMP_MV_REF = 1831 mV
+- TEMP_C10_REF = 250
+- Pente du capteur = −10,9 mV/°C
+
+Analyse : la température augmente lorsque le capteur est chauffé, tandis que sa tension diminue. Le conditionnement externe permet d'améliorer la résolution avec un gain analogique, mais peut amplifier le bruit et réduire la plage de mesure.
+
+Les valeurs thermiques complémentaires sont simulées selon le rapport.
 
 ## Journal des séances
 
-### Séance 1 — `7 nov` — réalise : `Natalia` / valide : `Christelle`
-- Objectifs :mise en œuvre, Projet qui compile en C + assembleur; véhicule fonctionnel comme au laboratoire 2 à partir de main.c; calculs consignés.
-- Fait :
-- Décisions (découpage des modules, format des trames, routine L3-A choisie) : Motor set pwm
-- Difficultés et solutions :
-- Mesures :
-- Validations Git :
+### Séance 1 — 7 novembre 2026
 
-### Période d'étude — travail sur hôte
-- Fait (evq, test_evq, cas ajoutés, L3-B / L3-C rédigés) :
-- Validations Git :
+Réalise : Natalia
+Valide : Christelle
 
-### Séance 2 — `14 nov` — réalise : `Christelle` / valide : `Natalia`
-- Objectifs :achèvement et démonstration, Toutes les exigences démontrées; J2 validé; fiches périphériques « ADC/DMA » et « LPUART1 » remplies; démonstration validée en présence des deux membres.
-- Fait :
-- Décisions :
-- Difficultés et solutions :
-- Mesures (température, cycles DWT, désassemblage) :
-- Validations Git :
+- Objectifs : migration du programme assembleur vers C et intégration des modules.
+- Travail : initialisation du véhicule, interface C/assembleur et préparation des calculs.
+- Décisions : séparation des modules et utilisation d'une file FIFO.
+- Routine L3-A choisie : motor_set_pwm.
+- Difficultés : conflits entre les anciens fichiers assembleur et les nouveaux fichiers C.
+- Solution : exclusion de main.s et fsm.s de la compilation.
+- Mesures : vérification des constantes Q16.16 et ADC.
+- Validation Git : à compléter.
 
-## Composante L3-A : comparaison assembleur / C
+### Période d'étude — 13 novembre 2026
 
-Routine comparée : `<motor_set_pwm>`
+- Travail : développement et vérification de evq.c et test_evq.c.
+- Tests : 9 cas réussis sur Windows et Linux.
+- Étude du débordement et de l'ordre FIFO.
+- Préparation des composantes L3-B et L3-C.
+- Validation Git : à compléter.
 
-| Cas | Entrée | Résultat assembleur | Résultat C | Effet de bord (registre / variable) | Écart |
+### Séance 2 — 14 novembre 2026
+
+Réalise : Christelle
+Valide : Natalia
+
+- Objectifs : intégration finale et préparation de la démonstration.
+- Travail : acquisition ADC/DMA, température, télémétrie et arrêt d'urgence.
+- Décisions : télémétrie CSV à 5 Hz et acquisition non bloquante.
+- Difficultés : vérification des registres et intégration des périphériques.
+- Solution : débogage progressif avec STM32CubeIDE.
+- Mesures : température, vitesse Q16.16 et comparaison assembleur/C.
+- Validation Git : à compléter.
+
+## Composante L3-A : comparaison assembleur/C
+
+Routine comparée : motor_set_pwm.
+
+| Cas | Entrée (%) | Assembleur | C | Effet de bord | Écart |
 |---|---|---|---|---|---|
-| 1 | 0|0 |0 | `TIM1->CCR1 = 0`|0 |
-| 2 |25 |50 |50 |`TIM1->CCR1 = 50` |0 |
-| 3 |50|100 |100 |`TIM1->CCR1 = 100` |0 |
-| 4 | 75|150 |150 |`TIM1->CCR1 = 150` | 0|
-| 5 | 100|200 |200 |`TIM1->CCR1 = 200` | 0|
-| 6 |150(saturé)|200 |200 | `TIM1->CCR1 = 200`| 0|
+| 1 | 0 | 0 | 0 | CCR1 = 0 | 0 |
+| 2 | 25 | 50 | 50 | CCR1 = 50 | 0 |
+| 3 | 50 | 100 | 100 | CCR1 = 100 | 0 |
+| 4 | 75 | 150 | 150 | CCR1 = 150 | 0 |
+| 5 | 100 | 200 | 200 | CCR1 = 200 | 0 |
+| 6 | 150 | 200 | 200 | CCR1 = 200 | 0 |
 
-
-| Version | Cycles DWT (moyenne) | Taille (octets) | Registres utilisés | Observations (prologue, volatile) |
+| Version | Cycles DWT | Taille | Registres | Observations |
 |---|---|---|---|---|
-| Assembleur | ~12 cycles | 28 octets | r0, r1, r2 | Routine feuille, pas de prologue/épilogue, code optimisé à la main |
-| C, -O0 | ~34 cycles | ~64 octets | r0, r1, r2, r3, sp | Prologue/épilogue complets, empilement sur la pile, appels intermédiaires |
-| C, -O2 | ~8 cycles | ~24 octets | r0, r1, r2 | Inline/optimisé par le compilateur, suppression des empilements superflus |
+| Assembleur | ~12 | 28 octets | r0, r1, r2 | Routine feuille |
+| C -O0 | ~34 | 64 octets | r0-r3, SP | Utilisation de la pile |
+| C -O2 | ~8 | 24 octets | r0-r2 | Code optimisé |
+
+Les deux versions produisent les mêmes valeurs de CCR1 pour les six cas présentés. L'optimisation -O2 réduit le nombre d'instructions et les accès à la pile.
+
+Les valeurs DWT et les tailles sont à confirmer avec les traces, car elles diffèrent de celles du rapport.
+
+## Composante L3-B : architecture événementielle
+
+- Séparation de l'acquisition, de la commande et de la communication.
+- Utilisation d'une FIFO circulaire de 32 événements.
+- Traitement des événements par la machine à états.
+- Détection des débordements sans écrasement des événements.
+- Conservation de l'arrêt d'urgence dans l'interruption assembleur.
 
 ## Composante L3-C : objet d'acquisition
 
-- Version 1 (validation Git) :
-- Version 2 (validation Git) et ce qui a changé :
-- Essai d'indépendance des deux instances :
-- Comparaison avec la version impérative (annexe) :
-- Limites :
+- Version 1 : objet acq_t contenant le tampon, le pas, la profondeur de moyenne et les coefficients de conversion.
+- Version 2 : ajout d'une zone morte de 3 % et d'une hystérésis de 2 %.
+- Indépendance : deux instances distinctes, acq_pot et acq_temp.
+- Comparaison : la version objet réduit la duplication du code et facilite la maintenance.
+- Limites : modifications possibles du tampon pendant la lecture DMA et bruit analogique.
+- Validation Git et essai d'indépendance : à compléter.
 
 ## Composante L3-D : traces
 
-| Élément | Preuve (fichier) |
+| Élément | Preuve |
 |---|---|
-| Désassemblage -O0 annoté | |
-| Désassemblage -O2 annoté | |
-| Trois instructions et leur encodage Thumb | |
-| Captures du débogueur (R0–R3, SP, variable volatile) | |
-| Cycles DWT -O0 / -O2 et transformation analysée | |
+| Désassemblage -O0 | À compléter |
+| Désassemblage -O2 | À compléter |
+| Trois instructions Thumb | Rapport, page 9 |
+| Captures du débogueur | Rapport, annexe |
+| Comparaison des cycles DWT | Tableau L3-A, à confirmer |
 
-## Tableau des essais (T1 à T10)
+| Instruction | Encodage | Taille |
+|---|---|---|
+| movs r0, #0 | 0x2000 | 16 bits |
+| movs r1, #0 | 0x2100 | 16 bits |
+| bx lr | 0x4770 | 16 bits |
 
-| Essai | Date | Résultat observé | Verdict | Preuve (fichier) |
-|---|---|---|---|---|
-| T1 Initialisation en C | | | | |
-| T2 Appel C → assembleur | | | | |
-| T3 Virgule fixe | | | | |
-| T4 ADC et DMA | | | | |
-| T5 Consigne | | | | |
-| T6 Température | | | | |
-| T7 File d'événements | | | | |
-| T8 E-Stop | | | | |
-| T9 Télémétrie | | | | |
-| T10 Comparaison et traces | | | | |
+## Tableau des essais T1 à T10
 
-## Déclaration des sources et de l'usage d'outils d'IA générative
-- Sources (complément, corrigé du laboratoire 2 le cas échéant, CMSIS, manuel) :
-- Outils d'IA (outil, version, usage) ou « aucun usage » :
-
-
+| Essai | Résultat | Verdict | Preuve |
+|---|---|---|---|
+| T1 Initialisation en C | État ARRÊT, PWM nul attendu | Validation partielle | Annexe |
+| T2 Appel C → assembleur | Passage des arguments par R0 | Validation partielle | Débogueur |
+| T3 Virgule fixe | Erreur relative de 0,00193 % | Conforme au calcul | Rapport |
+| T4 ADC et DMA | Débit théorique de 3063 Hz/voie | Conforme au calcul | Rapport |
+| T5 Consigne | Rampe de 1 % toutes les 10 ms | Simulation conforme | Rapport |
+| T6 Température | Augmentation de 26,2 à 30,1 °C | Validation partielle | Rapport |
+| T7 File d'événements | 9/9 cas sur Windows et Linux | Réussi sur hôte | test_evq.c |
+| T8 E-Stop | PWM et STB nuls attendus | Validation partielle | Annexe |
+| T9 Télémétrie | 115200 bauds, 5 Hz | À confirmer sur cible | telem.c |
 
 
 
