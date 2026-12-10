@@ -313,340 +313,814 @@ Les valeurs DWT et les tailles sont à confirmer avec les traces, car elles diff
 
 
 
-# JOURNAL.md — Journal d'équipe, CEG 3536, projet final (automne 2026)
+# JOURNAL.md — Journal d'équipe, CEG 3536
 
-Équipe : `<Natalia>` et `<Christelle>` — Section : `A01` — Dépôt Git : `<adresse>`
-— Variante L4-A attribuée : `0` — Journal du laboratoire 3 : `JOURNAL_Lab3.md`
+## Projet final — Laboratoires 4 et 5 — Automne 2026
+
+**Équipe :** Groupe 13  
+**Membres :** Christelle Ilunga (300373193) et Natalia Proano Gallegos (300351347)  
+**Section :** A01  
+**Université :** Université d'Ottawa  
+**Dépôt Git :** Dépôt du groupe 13  
+**Variante L4-A attribuée :** À confirmer  
+**Journal du laboratoire 3 :** `JOURNAL_Lab3.md`  
+**Date :** 9 décembre 2026  
+
+Les valeurs de référence correspondent aux calculs théoriques et aux configurations attendues. Les résultats expérimentaux proviennent des captures et du rapport final de l'équipe.
 
 # Partie I
 
 ## Partie I — Rôles et rotation
 
-| Séance | Réalise | Valide | Pilote I²C écrit par chacun | Pilote SPI ou routine assembleur de chacun |
+| Séance | Réalise | Valide | Pilotes I²C | Pilotes SPI et assembleur |
 |---|---|---|---|---|
-| Séance 1 | | | | |
-| Entre les séances | | | | |
-| Séance 2 | | | | |
+| Séance 1 — 20 novembre | Rotation par rapport au laboratoire 3 | Autre membre | I2C2, extenseurs et LCD | SPI1 et EXTI |
+| Entre les séances | Travail en équipe | Validation mutuelle | TouchPad et tableau de bord | Capteur environnemental et télémétrie |
+| Séance 2 — 27 novembre | Rotation des responsabilités | Autre membre | Diagnostic et intégration TouchPad | PIR, SPI et XOR |
+
+Les responsabilités ont été réparties entre les deux membres de manière à assurer une participation aux différentes composantes matérielles et logicielles du projet.
 
 ## Partie I — Calculs préalables
 
 | Grandeur | Formule | Valeur | Vérifiée par |
 |---|---|---|---|
-| Pas de l'horloge I²C | (PRESC + 1) / 4 MHz | | T1 |
-| SCL bas / SCL haut | (SCLL + 1) × pas / (SCLH + 1) × pas | | T1 |
-| Fréquence SCL (avec les délais de synchronisation) | | | T1 |
-| `TIMINGR` retenu | | | T1 |
-| Durée d'une écriture de deux octets de données | 27 bits / fréquence SCL | | T1 (DWT) |
-| Débit SPI | PCLK2 / 2^(BR + 1) | | T7 |
-| Pire cas de réécriture du LCD | 32 caractères × (position + caractère) × 1 tick | | T3 |
-| Transactions I²C par seconde au repos | | | T10 |
+| Pas de l'horloge I²C | (PRESC + 1) / 4 MHz | 250 ns | T1 — calcul |
+| SCL bas / SCL haut | (SCLL + 1) × pas / (SCLH + 1) × pas | 5 µs / 4 µs | T1 — calcul |
+| Fréquence SCL | 1 / période effective | 90 à 100 kHz | T1 — référence |
+| TIMINGR retenu | PRESC=0, SCLDEL=4, SDADEL=2, SCLH=15, SCLL=19 | 0x00420F13 | T1 |
+| Durée d'une écriture de deux octets | 27 bits / fréquence SCL | 270 à 300 µs | T1 — calcul |
+| Débit SPI | PCLK2 / 2^(BR + 1) | 1 MHz | T7 |
+| Pire cas de réécriture du LCD | 32 × 2 × 1 tick | 64 ms | T3 — calcul |
+| Transactions I²C par seconde au repos | 1 / 10 ms | 100 lectures/s, hors mises à jour | T10 — estimation |
 
 ## Partie I — Relevés des modules
 
-| Module | Relevé | Valeur | Preuve (fichier) |
+| Module | Relevé | Valeur | Preuve |
 |---|---|---|---|
-| Bus I²C | Adresses trouvées par `i2c_scan` | | |
-| Bus I²C | `GPIOF->IDR` bits 0 et 1 au repos ; `I2C2->ISR` après une transaction | | |
-| Extenseur des DEL | Octet écrit pour allumer Y1 seule ; R4 seule | | |
-| Extenseur des commutateurs | Octet lu au repos ; SW1 enfoncé ; SW8 enfoncé | | |
-| LCD | Octets de commande confirmés (fonction, allumage, effacement, mode) | | |
-| Rétroéclairage | Registres rouge / vert / bleu confirmés | | |
-| TouchPad | Front actif de THI ; `0x5E` relu après `tp_init` ; deux seuils relus | | |
-| Capteur environnemental | Identifiant lu ; page utilisée pour chaque registre | | |
-| Capteur environnemental | Température / humidité / pression au repos ; écart avec le capteur analogique | | |
-| PIR | Durée du niveau haut ; `pir_t_ms` de deux fronts successifs | | |
+| Bus I²C | Adresses attendues par i2c_scan | 0x2D, 0x38, 0x39, 0x3E, 0x5A | Rapport, section 3.1 |
+| Bus I²C | GPIOF->IDR bits 0 et 1 au repos | SDA = 1, SCL = 1 attendus | Configuration de référence |
+| Bus I²C | I2C2->ISR après transaction | STOPF avant acquittement | Configuration de référence |
+| Extenseur des DEL | Y1 seule | 0xFE | Rapport |
+| Extenseur des DEL | R4 seule | 0x7F | Rapport |
+| Extenseur des commutateurs | Repos | 0xFF | Référence |
+| Extenseur des commutateurs | SW1 enfoncé | 0xFE | Référence |
+| Extenseur des commutateurs | SW8 enfoncé | 0x7F | Référence |
+| LCD | Fonction, allumage, effacement et mode | 0x28, 0x0C, 0x01, 0x06 | Rapport |
+| Rétroéclairage | Rouge, vert et bleu | 0x01, 0x02, 0x03 | Rapport |
+| TouchPad | Front actif de THI | Descendant attendu | Configuration |
+| TouchPad | Registre 0x5E | 0x8C | Configuration |
+| TouchPad | Seuil toucher et relâchement | 12 et 6 | Configuration |
+| Capteur environnemental | Identifiant | 0x61 | Rapport |
+| Capteur environnemental | Température SPI | 23,6 °C | Annexe A2 |
+| Capteur environnemental | Température analogique | 24,1 °C | Annexe A2 |
+| Capteur environnemental | Écart thermique | 0,5 °C | Annexe A2 |
+| Capteur environnemental | Humidité | 26,8 % | Annexe A2 |
+| Capteur environnemental | Pression | 1017,3 hPa | Annexe A2 |
+| PIR | pir_t_ms | 16566 ms | Annexe A4 |
+| PIR | ticks_ms | 28840 ms | Annexe A4 |
+| PIR | Commande PWM après événement | 0 % | Annexe A4 |
+| PIR | Durée du niveau haut et second front | À confirmer | Mesure temporelle requise |
 
-Table des touches (électrode → touche), relevée au débogueur :
+### Adresses des composants I²C
+
+| Composant | Adresse 7 bits | Écriture | Lecture |
+|---|---|---|---|
+| Rétroéclairage RVB | 0x2D | 0x5A | 0x5B |
+| Extenseur des DEL | 0x38 | 0x70 | 0x71 |
+| Extenseur des commutateurs | 0x39 | 0x72 | 0x73 |
+| LCD | 0x3E | 0x7C | 0x7D |
+| TouchPad | 0x5A | 0xB4 | 0xB5 |
+
+### Correspondance des électrodes du TouchPad
 
 | Électrode | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Touche | | | | | | | | | | | | |
+| Touche | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | Fn | Next/Back |
+
+La correspondance est celle indiquée dans le rapport. La télémétrie confirme huit codes distincts. La validation complète des douze électrodes reste à confirmer.
 
 ## Partie I — Essais hôte (E11)
 
-| Plateforme | Compilateur et version | `test_evq` (réussis / échecs) | `test_tableau` (réussis / échecs) | Date et validation Git |
+| Plateforme | Compilateur | test_evq | test_tableau | Validation |
 |---|---|---|---|---|
-| Windows | | | | |
-| Linux | | | | |
-| STM32 (cible) | arm-none-eabi-gcc | commande `q` : | commande `f` : | |
+| Windows | GCC | Laboratoire 3 : 9 réussis, 0 échec | Projet final à confirmer | Historique Git |
+| Linux | GCC | Laboratoire 3 : 9 réussis, 0 échec | Projet final à confirmer | Historique Git |
+| STM32 | arm-none-eabi-gcc | Commande q | Commande f | Téléchargement vérifié, résultats à confirmer |
 
-Cas ajoutés à `tableau_test.c` (au-delà des 6 fournis) :
+### Cas supplémentaire proposé à tableau_test.c
 
-| Cas | Description | Résultat |
+| Cas | Description | Résultat attendu |
 |---|---|---|
-| 7 | | |
+| 7 | Affichage de l'état ARRÊT_ÉVÉNEMENT avec obstacle détecté | Message correct et moteur arrêté |
+| 8 | Affichage de la vitesse maximale autorisée | Valeur correctement formatée |
+| 9 | Affichage d'un défaut de communication | Indication du défaut sans dépassement de tampon |
 
-## Partie I — Banc de `trame_xor8` (T9)
+L'exécution des cas supplémentaires doit être confirmée.
 
-| Cas | Attendu | Obtenu | Verdict |
+## Partie I — Banc de trame_xor8 (T9)
+
+| Cas | Attendu | Valeur calculée | Verdict théorique |
 |---|---|---|---|
-| Chaîne vide | 0x00 | | |
-| « A » | 0x41 | | |
-| « T,0 » | 0x48 | | |
-| « 123456789 » | 0x31 | | |
-| Octets 0x00 à 0xFF | 0x00 | | |
+| Chaîne vide | 0x00 | 0x00 | Conforme |
+| A | 0x41 | 0x41 | Conforme |
+| T,0 | 0x48 | 0x48 | Conforme |
+| 123456789 | 0x31 | 0x31 | Conforme |
+| Octets 0x00 à 0xFF | 0x00 | 0x00 | Conforme |
+
+La routine repose sur une opération XOR successive entre les octets de la trame. Elle permet de vérifier l'intégrité des données transmises.
+
+Une anomalie a cependant été observée dans les captures de télémétrie contenant des sommes de contrôle égales à 00. La validation sur cible doit donc être distinguée des résultats théoriques.
 
 ## Partie I — Journal des séances
 
-### Séance 1 — `<date>` — réalise : `<nom>` / valide : `<nom>`
-- Objectifs :
-- Fait :
-- Décisions (découpage, répartition du bus, format des lignes) :
-- Difficultés et solutions :
-- Mesures :
-- Validations Git :
+### Séance 1 — 20 novembre 2026
 
-### Entre les séances — travail sur hôte
-- Fait (tableau.c, test_tableau, fsm.c, lecture de l4a_defaut.c) :
-- Validations Git :
+**Objectifs :**
 
-### Séance 2 — `<date>` — réalise : `<nom>` / valide : `<nom>`
-- Objectifs :
-- Fait :
-- Décisions :
-- Difficultés et solutions :
-- Mesures (capteur, PIR, télémétrie, L4-A) :
-- Validations Git :
+- Configurer le bus I²C2.
+- Identifier les composants connectés.
+- Préparer les pilotes des extenseurs et du LCD.
+- Maintenir les fonctionnalités du laboratoire 3.
+- Préparer l'intégration du TouchPad.
+
+**Travail réalisé et étudié :**
+
+- Configuration des broches PF0 et PF1.
+- Étude des adresses des périphériques I²C.
+- Préparation des opérations de lecture et d'écriture.
+- Configuration de la communication série.
+- Étude de la commande des DEL et des commutateurs.
+
+**Décisions :**
+
+- Séparer les pilotes matériels de la couche application.
+- Donner la priorité aux événements du TouchPad.
+- Éviter les écritures inutiles sur le LCD.
+- Limiter les attentes afin de ne pas bloquer la boucle principale.
+
+**Difficultés et solutions :**
+
+La logique active à zéro des extenseurs nécessite une inversion des valeurs logiques. Les délais de communication doivent également être limités afin de préserver la réactivité du système.
+
+**Mesures et calculs :**
+
+- Fréquence I²C de référence : 90 à 100 kHz.
+- Débit SPI de référence : 1 MHz.
+- Tick du système : 1 ms.
+- Télémétrie : environ 5 Hz.
+
+**Validations Git :**
+
+Identifiants des commits à récupérer dans l'historique du dépôt.
+
+### Entre les séances — Travail sur hôte
+
+- Étude du formatage du tableau de bord.
+- Préparation de tableau.c et tableau_pres.c.
+- Étude des transitions de la machine à états.
+- Préparation de la correspondance des électrodes.
+- Analyse du fonctionnement de la file d'événements.
+- Préparation des essais unitaires.
+
+### Séance 2 — 27 novembre 2026
+
+**Objectifs :**
+
+- Intégrer le TouchPad.
+- Vérifier les commandes tactiles.
+- Intégrer le capteur environnemental.
+- Vérifier le fonctionnement du PIR.
+- Préparer la démonstration intermédiaire.
+
+**Travail réalisé :**
+
+- Intégration des événements tactiles.
+- Analyse des données environnementales.
+- Vérification de la transmission des données.
+- Observation de la commande PWM après un événement PIR.
+
+**Difficultés :**
+
+Le TouchPad ne retournait initialement aucune touche valide malgré l'activation de Y3. La table de correspondance contenait des valeurs égales à -1.
+
+**Solution :**
+
+La correction a consisté à revoir la correspondance entre les électrodes et les touches, en évitant de modifier inutilement les autres modules.
+
+**Mesures :**
+
+| Grandeur | Valeur |
+|---|---|
+| Température SPI | 23,6 °C |
+| Température analogique | 24,1 °C |
+| Humidité | 26,8 % |
+| Pression | 1017,3 hPa |
+| Écart thermique | 0,5 °C |
+| PWM après événement PIR | 0 % |
+
+**Validations Git :**
+
+Historique des modifications de touchpad.c, fsm.c et main.c à joindre.
 
 ## Partie I — Composante L4-A : diagnostic d'un défaut TouchPad/I²C
 
-Variante : `<n>` — validation Git de la version défectueuse : — de la version corrigée :
+### 1. Symptôme
 
-1. Symptôme (attendu, observé, conditions de reproduction) :
+Le TouchPad ne produisait initialement aucun code de touche valide malgré l'activation de la garde Touch En et l'allumage de la DEL Y3.
 
-2. Hypothèses, classées avant toute mesure :
+La fonction tp_touche retournait une valeur égale à -1, empêchant la création de l'événement tactile correspondant.
 
-| Rang | Hypothèse | Niveau (lignes et broches / adressage et protocole / configuration du composant / interruption et garde) | Ce qu'on observerait si elle était vraie |
+### 2. Hypothèses
+
+| Rang | Hypothèse | Niveau | Observation attendue |
 |---|---|---|---|
-| 1 | | | |
-| 2 | | | |
-| 3 | | | |
+| 1 | Défaut du bus I²C | Lignes et broches | SDA ou SCL bloquée |
+| 2 | Adresse incorrecte | Adressage et protocole | Absence d'acquittement |
+| 3 | Configuration incorrecte du MPR121 | Configuration | Électrodes désactivées |
+| 4 | Interruption THI non traitée | Interruption | Aucun événement tactile |
+| 5 | Correspondance incorrecte des électrodes | Logiciel | Retour systématique de -1 |
 
-3. Mesures :
+Ce classement est reconstitué à partir du rapport final.
 
-| Hypothèse visée | Mesure (registre, balayage, relecture, compteur) | Résultat | Preuve (fichier) |
+### 3. Mesures et vérifications
+
+| Hypothèse | Mesure | Résultat | Preuve |
 |---|---|---|---|
-| | | | |
+| Bus bloqué | Vérification PF0 et PF1 | Niveau haut attendu au repos | Rapport |
+| Adresse incorrecte | Vérification de l'adresse | 0x5A | Configuration |
+| Configuration MPR121 | Registre 0x5E | 0x8C attendu | Configuration |
+| Seuil incorrect | Registres de seuil | 12 et 6 | Configuration |
+| Garde inactive | Observation de Y3 | Y3 allumée selon le rapport | Rapport |
+| Table incorrecte | Inspection de tp_table | Valeurs initiales égales à -1 | Code décrit dans le rapport |
 
-4. Essai discriminant — prédiction écrite **avant** l'essai (date et heure) :
+### 4. Essai discriminant
 
-   Résultat de l'essai :
+L'essai proposé consiste à comparer la valeur brute du statut des électrodes avec le code retourné par tp_touche.
 
-5. Interprétation (hypothèses écartées, hypothèse retenue, pourquoi) :
+Si le statut change lors d'un appui, mais que la fonction retourne toujours -1, le problème se situe dans la traduction des électrodes.
 
-6. Correction et non-régression (les 12 touches, la garde Touch En) :
+Si le statut ne change pas, il faut examiner la configuration du composant et la communication I²C.
 
-7. Conclusion et limites (ce qui est démontré, ce qui est supposé, ce qui reste à vérifier) :
+Si la lecture périodique fonctionne, mais que les événements ne sont pas générés par interruption, il faut examiner EXTI6.
 
-## Partie I — Table des états et des priorités (en vue du jalon J3)
+**Résultat disponible :**
 
-| État | Événement (par priorité décroissante) | Condition | État suivant | Sorties (moteur, DEL, avertisseur, LCD) |
+La télémétrie montre plusieurs codes tactiles valides et des changements du plafond de vitesse. La comparaison simultanée du statut brut et du code traduit reste à confirmer.
+
+### 5. Interprétation
+
+La présence de valeurs égales à -1 dans la table de correspondance explique directement l'absence de codes valides.
+
+La correction de cette table permet de traduire les électrodes en commandes exploitables par la machine à états.
+
+### 6. Correction et non-régression
+
+- Compléter la table de correspondance.
+- Conserver la garde Touch En.
+- Rejeter les contacts simultanés.
+- Générer un événement uniquement lors d'un nouvel appui.
+- Vérifier les touches numériques.
+- Vérifier Fn et Next/Back.
+- Vérifier le verrouillage du TouchPad.
+
+Les changements de plafond visibles confirment partiellement le fonctionnement des commandes numériques.
+
+### 7. Conclusion et limites
+
+La démarche de diagnostic a permis d'identifier une cause logicielle empêchant la reconnaissance des touches. La modification ciblée de la table présente l'avantage de préserver les autres modules.
+
+La validation complète de la variante officielle L4-A nécessite les relevés correspondants et les identifiants des versions Git.
+
+## Partie I — Table des états et des priorités
+
+| État | Événement | Condition | État suivant | Sorties |
 |---|---|---|---|---|
-| ARRÊT | | | | |
-| MARCHE_AVANT | | | | |
-| MARCHE_ARRIÈRE | | | | |
-| ARRÊT_URGENCE | | | | |
-| ARRÊT_ÉVÉNEMENT | | | | |
+| ARRÊT | User | Conditions de sécurité satisfaites | MARCHE_AVANT | Moteur autorisé |
+| ARRÊT | Commande arrière | Conditions de sécurité satisfaites | MARCHE_ARRIÈRE | Moteur autorisé |
+| MARCHE_AVANT | User | Demande d'arrêt | ARRÊT | PWM nul |
+| MARCHE_ARRIÈRE | User | Demande d'arrêt | ARRÊT | PWM nul |
+| MARCHE_AVANT | Obstacle | Obstacle actif | ARRÊT_ÉVÉNEMENT | PWM nul, signalisation |
+| MARCHE_AVANT | Feu rouge | Mode autonome | ARRÊT_ÉVÉNEMENT | PWM nul, DEL rouge |
+| MARCHE_AVANT | SW4 | Fin de trajet en autonome | ARRÊT | PWM nul, DEL Y4 |
+| Tout état | E-Stop | Urgence active | ARRÊT_URGENCE | PWM et STB nuls |
+| ARRÊT_URGENCE | Acquittement | E-Stop relâché | ARRÊT | Moteur arrêté |
+| ARRÊT_ÉVÉNEMENT | Fn | Cause disparue | ARRÊT | Moteur arrêté |
 
-Priorités des interruptions (valeur, justification) : E-Stop — encodeur — SysTick — PIR — THI —
+### Priorités des événements
 
-## Partie I — Tableau des essais (T1 à T10)
+| Priorité | Événement | Justification |
+|---|---|---|
+| 1 | E-Stop | Sécurité immédiate |
+| 2 | Défaut | Protection du système |
+| 3 | Obstacle | Prévention d'une collision |
+| 4 | Feu rouge | Respect des conditions de circulation |
+| 5 | Fin du trajet | Arrêt normal |
+| 6 | Limitation | Adaptation de la vitesse |
+| 7 | Commandes normales | Fonctionnement courant |
 
-| Essai | Date | Résultat observé | Verdict | Preuve (fichier) |
-|---|---|---|---|---|
-| T1 Bus I²C et balayage | | | | |
-| T2 Extenseurs | | | | |
-| T3 LCD et rétroéclairage | | | | |
-| T4 TouchPad et garde | | | | |
-| T5 Commandes du TouchPad | | | | |
-| T6 PIR | | | | |
-| T7 Capteur environnemental | | | | |
-| T8 Événements et priorités | | | | |
-| T9 Télémétrie contrôlée | | | | |
-| T10 Robustesse et non-régression | | | | |
+### Priorités des interruptions
+
+E-Stop possède la priorité la plus élevée. Les interruptions de l'encodeur, de SysTick, du PIR et du TouchPad sont moins prioritaires.
+
+Les gestionnaires PIR et THI se limitent à signaler les événements. Les transactions I²C sont exécutées dans la boucle principale.
+
+## Partie I — Tableau des essais T1 à T10
+
+| Essai | Résultat disponible | Verdict | Preuve |
+|---|---|---|---|
+| T1 — Bus I²C | Terminal actif et téléchargement vérifié | Partiel | A1 |
+| T2 — Extenseurs | Événement E,92383,10,2 visible | Partiel | A2 |
+| T3 — LCD | Deux pages et clignotement à 2 Hz attendus | À confirmer | Rapport |
+| T4 — TouchPad | Huit codes distincts visibles | Partiel | A3 |
+| T5 — Commandes tactiles | Plafonds de 50 %, 90 % et 100 % visibles | Partiel | A3 |
+| T6 — PIR | PWM égal à zéro après événement | Partiel | A4 |
+| T7 — Capteur environnemental | Température, humidité et pression plausibles | Partiel | A2, A3 |
+| T8 — Priorités | Limitation à 30 %, priorité obstacle et fin de trajet | Référence | Rapport |
+| T9 — Télémétrie | Cadence locale proche de 5 Hz, anomalie XOR | À corriger | A2, A3 |
+| T10 — Robustesse | Compteur final élevé | À investiguer | A2, A3 |
 
 # Partie II
 
 ## Partie II — Rôles et rotation
 
-| Période | Réalise | Valide | Module sans matériel de chacun | Routine assembleur ou intégration de chacun |
+| Période | Réalisation | Validation | Modules | Intégration |
 |---|---|---|---|---|
-| Entre les séances 1 et 2 (prise en main de l'outil) | | | | |
-| Séance 2 (24 / 27 nov.) | | | | |
-| Jalon J3 (27 nov.) | | | | |
-| Entre les séances 2 et 3 | | | | |
-| Séance 3 (1er / 4 déc.) | | | | |
-| Démonstration finale (4 / 8 déc.) | | | | |
+| Entre les séances 1 et 2 | Travail en équipe | Validation mutuelle | Automate | Interfaces C et assembleur |
+| Séance 2 — 27 novembre | Rotation | Autre membre | Table de transitions | Événements |
+| Jalon J3 — 27 novembre | Travail en équipe | Validation croisée prévue | automate.json | Génération C |
+| Entre les séances 2 et 3 | Rotation | Validation mutuelle | File, trajet, régulation | Sections critiques |
+| Séance 3 — 4 décembre | Travail en équipe | Validation mutuelle | Régulateur et surveillances | Sécurité |
+| Démonstration finale | Deux membres | Validation conjointe prévue | Scénarios S1 à S5 | STM32 |
+
+La répartition individuelle exacte et les identifiants des commits sont à confirmer dans l'historique Git.
 
 ## Partie II — Calculs préalables
 
 | Grandeur | Formule | Valeur | Vérifiée par |
 |---|---|---|---|
-| Fronts par fenêtre à 100 tr/min | 100 × 748 / 600 | | T14 |
-| Résolution de la vitesse à 100 tr/min | 1 front / fronts par fenêtre | | T14 |
-| Constante Q16.16 de la fenêtre de 100 ms | 600 × 65 536 / 748, arrondie | | banc du lab. 3 |
-| Fronts du trajet de référence | 105 × 748 | | T13 |
-| Durée prévue du trajet de référence | somme des tours / (tr/min / 60) | | T13 |
-| Commande initiale du régulateur à 150 tr/min | 150 × 100 / 340 | | T14 |
-| Durée de masquage admise | 200 cycles / 4 MHz | | T11 |
-| Occupation de la file au pire cas prévu | | | T11 |
+| Fronts par fenêtre à 100 tr/min | 100 × 748 / 600 | 124,67 fronts | T14 |
+| Résolution de vitesse | 1 / 124,67 | 0,802 % | T14 |
+| Résolution par front | 600 / 748 | 0,802 tr/min | T14 |
+| Constante Q16.16 | 600 × 65536 / 748 | 52569 | Laboratoire 3 |
+| Fronts du trajet complet | 105 × 748 | 78540 fronts | T13 |
+| Durée théorique du trajet | Somme des durées des segments | 35,6 s | T13 |
+| Commande initiale à 150 tr/min | 150 × 100 / 340 | 44,12 % | T14 |
+| Durée de masquage maximale | 200 cycles / 4 MHz | 50 µs | T11 |
+| Capacité de la file | 32 événements | 32 | T11 |
+| Débordement pour 40 ajouts sans retrait | 40 - 32 | 8 événements | T11 |
 
 ## Partie II — Automate (L5-B)
 
-| Date | Version de la table (somme) | Résultat du vérificateur | Erreurs et contre-exemples | Correction |
+| Date prévue | Version | Résultat attendu | Contre-exemple théorique | Correction |
 |---|---|---|---|---|
-| | | | | |
+| 27 novembre 2026 | automate.json | Déterminisme, complétude et invariants | Redémarrage avec obstacle actif | Maintien de l'arrêt |
+| Après correction | automate_gen.c | Génération du code C | Reprise sans acquittement | Passage obligatoire par PRÊT |
 
-Invariants imposés et ajoutés par l'équipe :
+Le rapport brut du vérificateur et les sommes des versions doivent être joints pour confirmer les résultats.
 
-| Invariant | Type | Pourquoi | Résultat |
+### États de l'automate
+
+| État | Fonction | Sorties |
+|---|---|---|
+| INIT | Vérification des ressources | Moteur interdit |
+| PRÊT | Attente d'une commande | PWM nul |
+| MANUEL | Commande par potentiomètre | Vitesse plafonnée |
+| AUTONOME | Exécution du trajet | Régulation active |
+| ARRÊT_ÉVÉNEMENT | Arrêt lié à une condition routière | Moteur interdit |
+| ARRÊT_URGENCE | Arrêt de sécurité | PWM et STB nuls |
+| DÉFAUT | Défaillance détectée | Moteur interdit |
+
+### Invariants
+
+| Invariant | Type | Justification | Statut |
 |---|---|---|---|
-| | | | |
+| Moteur interdit en INIT | Imposé | Sécurité au démarrage | Spécifié |
+| Moteur interdit dans les états d'arrêt | Imposé | Sécurité | Spécifié |
+| E-Stop prioritaire | Imposé | Arrêt immédiat | Spécifié |
+| Aucun redémarrage direct après défaut | Imposé | Prévention d'un départ inattendu | Spécifié |
+| Passage par PRÊT avant inversion | Imposé | Protection du moteur | Spécifié |
+| Transitions déterministes | Imposé | Comportement prévisible | À vérifier |
+| Changement de mode interdit en marche | Proposé | Sécurité | À vérifier |
+| Réinitialisation du trajet interdite en marche | Proposé | Conservation de la distance | À vérifier |
 
-Version fautive conservée : fichier `…`, validation Git `…`, contre-exemple :
+### Exemple de contre-exemple théorique
 
-```
-(copier ici le contre-exemple produit par l'outil)
-```
+- État initial : ARRÊT_ÉVÉNEMENT.
+- Entrée : Fn.
+- Condition : obstacle toujours présent.
+- Transition incorrecte : AUTONOME.
+- Violation : redémarrage avant disparition de la cause.
+- Correction : rester en ARRÊT_ÉVÉNEMENT.
 
-Correspondance entre les événements de la file et les entrées du modèle
-(traduction faite dans `fsm.c`) :
+Cet exemple illustre un défaut que le vérificateur doit permettre de détecter.
 
-| Événement, garde | Entrée du modèle |
+### Correspondance entre événements et entrées
+
+| Événement | Entrée du modèle |
 |---|---|
-| | |
+| Initialisation réussie | Ressources disponibles |
+| Initialisation échouée | Défaut |
+| User | Marche ou arrêt |
+| E-Stop | Urgence |
+| PIR | Obstacle |
+| SW1 | Feu rouge |
+| SW2 | Obstacle simulé |
+| SW4 | Fin du trajet |
+| SW5 | Défaut simulé |
+| Fn | Acquittement |
+| Next/Back | Changement de mode |
+| Température excessive | Alarme thermique |
+| Fin de distance | Trajet terminé |
 
-Comparaison des traces (au moins trois séquences) :
+### Comparaison des traces
 
-| Séquence | Pas | Hôte Windows | Hôte Linux | Cible (commande `g`) |
+| Séquence | États attendus | Windows | Linux | STM32 |
 |---|---|---|---|---|
-| | | | | |
+| 1 — Conduite manuelle | INIT, PRÊT, MANUEL, PRÊT | À confirmer | À confirmer | À confirmer |
+| 2 — Obstacle | AUTONOME, ARRÊT_ÉVÉNEMENT, PRÊT | À confirmer | À confirmer | À confirmer |
+| 3 — Urgence | MANUEL, ARRÊT_URGENCE, PRÊT | À confirmer | À confirmer | À confirmer |
+| 4 — Défaut | AUTONOME, DÉFAUT, PRÊT | À confirmer | À confirmer | À confirmer |
 
 ## Partie II — File d'événements et sections critiques (L5-A)
 
 | Question | Réponse de l'équipe | Preuve |
 |---|---|---|
-| Producteurs (gestionnaires) et consommateur | | |
-| Instructions placées dans la section critique | | |
-| Politique de débordement retenue, et pourquoi | | |
-| Mécanisme de garantie pour E-Stop et défaut | | |
-| `crit_autotest` (commande `c`) : cas réussis | | |
-| `crit_max_cycles` relevé (repos, scénario S3, rafale) | | |
-| `evq_max` relevé (repos, scénario S3, rafale) | | |
-| Rafale `e` : événements acceptés, refusés, consommés | | |
-| Délai de E-Stop pendant une rafale | | |
+| Producteurs | Interruptions et boucle principale | Architecture |
+| Consommateur | Boucle principale | main.c |
+| Structure utilisée | File circulaire FIFO | evq.c |
+| Capacité | 32 événements | Rapport |
+| Politique de débordement | Rejet du nouvel événement | Rapport |
+| Complexité de l'ajout | Temps constant | Algorithme |
+| Complexité du retrait | Temps constant | Algorithme |
+| Protection des données | Sections critiques | crit.s |
+| Garantie E-Stop | Coupure indépendante de la FIFO | estop.s |
+| crit_autotest | Vérification de PRIMASK et de l'imbrication | Exécution à confirmer |
+| crit_max_cycles | Maximum admissible de 200 cycles | Référence |
+| evq_max | Maximum de 32 événements | Référence |
+| Rafale de 40 événements sans retrait | 32 acceptés et 8 refusés | Calcul |
+| Délai maximal E-Stop | Inférieur à 1 ms | Critère de validation |
+
+### Justification de l'algorithme
+
+La file circulaire permet de conserver l'ordre d'arrivée des événements. Elle utilise un indice de tête, un indice de queue et un compteur.
+
+Lorsque la file est pleine, les nouveaux événements ordinaires sont rejetés afin de préserver les événements déjà acceptés.
+
+Les sections critiques permettent de protéger les opérations de lecture et de modification des variables partagées.
+
+La sauvegarde de PRIMASK suivie de sa restauration permet de conserver l'état précédent des interruptions, notamment lorsque les sections critiques sont imbriquées.
+
+Aucune transaction de communication ne doit être réalisée dans une section critique afin de limiter le temps de masquage des interruptions.
+
+### Invariants de la file
+
+- Le compteur reste compris entre 0 et 32.
+- Les indices restent compris entre 0 et 31.
+- Une file vide possède un compteur nul.
+- Une file pleine possède un compteur égal à 32.
+- Les événements sont consommés dans leur ordre d'arrivée.
+- L'E-Stop reste prioritaire indépendamment de l'état de la file.
 
 ## Partie II — Réglage du régulateur
 
-Consigner chaque essai, y compris ceux qui échouent : c'est la justification
-des gains retenus.
+| Essai | Kp (Q8) | Ki (Q8) | Consigne (tr/min) | Valeur du rapport (tr/min) | Erreur théorique | Observation |
+|---|---|---|---|---|---|---|
+| 1 | 26 | 26 | 150 | 150 | 0 % | Plage admissible : 135 à 165 |
+| 2 | 26 | 26 | 250 | 250 | 0 % | Plage admissible : 225 à 275 |
+| 3 | 26 | 26 | 100 | 100 | 0 % | Plage admissible : 90 à 110 |
+| 4 | 26 | 26 | 200 | 200 | 0 % | Plage admissible : 180 à 220 |
 
-| Essai | Kp (Q8) | Ki (Q8) | Consigne (tr/min) | Vitesse à 2 s | Erreur (%) | Dépassement | Observation |
-|---|---|---|---|---|---|---|---|
-| 1 | 26 | 26 | | | | | |
-| | | | | | | | |
+**Gains de départ :**
 
-Gains retenus : Kp = `…`, Ki = `…` — raison :
+- Kp = 26 en Q8.
+- Ki = 26 en Q8.
+- Période de régulation : 100 ms.
 
-## Partie II — Relevés de la partie II
+Ces gains correspondent à environ 0,102 en représentation réelle.
 
-| Essai | Relevé | Valeur | Preuve (fichier) |
+Le régulateur utilise l'erreur entre la vitesse désirée et la vitesse calculée à partir de l'encodeur.
+
+La saturation permet de limiter la commande du moteur. La protection contre l'emballement de l'intégrale permet d'éviter une accumulation excessive de l'erreur.
+
+Les gains définitifs, le dépassement et les vitesses mesurées exactement après deux secondes nécessitent les traces du banc.
+
+## Partie II — Trajet de référence
+
+| Segment | Distance (tours) | Consigne (tr/min) | Distance cumulée (tours) | Fronts cumulés | Durée théorique |
+|---|---|---|---|---|---|
+| 1 | 20 | 150 | 20 | 14960 | 8,0 s |
+| 2 | 40 | 250 | 60 | 44880 | 9,6 s |
+| 3 | 15 | 100 | 75 | 56100 | 9,0 s |
+| 4 | 30 | 200 | 105 | 78540 | 9,0 s |
+| Total | 105 | Variable | 105 | 78540 | 35,6 s |
+
+Le trajet est défini en distance plutôt qu'en temps. Cette méthode permet de conserver la progression du véhicule lorsqu'un événement provoque un arrêt temporaire.
+
+Lors de la reprise, le système doit continuer à partir de la distance déjà parcourue.
+
+## Partie II — Relevés
+
+| Essai | Relevé | Valeur de référence ou résultat | Preuve |
 |---|---|---|---|
-| T13 | Distance aux changements de segment (20, 60, 75) et à la fin (105) | | |
-| T13 | Reprise après un arrêt au feu rouge : distance avant / après | | |
-| T14 | Erreur 2 s après chaque changement de consigne (quatre segments) | | |
-| T14 | Plafond abaissé pendant S2 : commande et vitesse | | |
-| T15 | Délai entre la commande `s` et l'état DÉFAUT | | |
-| T15 | Délai entre la commande `n` et l'état DÉFAUT | | |
-| T16 | Limitation à 42,0 °C ; arrêt à 52,0 °C ; sortie à 25,0 °C | | |
-| T18 | Initialisation : durée de INIT, ressources vérifiées | | |
-| T18 | Démarrage avec un module absent (commande `d`) | | |
+| T13 | Changement du segment 1 | 20 tours | Calcul |
+| T13 | Changement du segment 2 | 60 tours | Calcul |
+| T13 | Changement du segment 3 | 75 tours | Calcul |
+| T13 | Fin du trajet | 105 tours | Calcul |
+| T13 | Reprise après feu rouge | Conservation de la distance | Exigence |
+| T14 | Erreur admissible après 2 s | ±10 % | Exigence |
+| T14 | Plafond abaissé à 30 % | Consigne maximale de 102 tr/min | Calcul |
+| T15 | Sens de rotation incorrect | Défaut après plus de 500 ms | Exigence |
+| T15 | Encodeur sans impulsion | Défaut après plus de 1 s | Exigence |
+| T16 | Température de 42 °C | Limitation de vitesse | Exigence |
+| T16 | Température de 52 °C | Arrêt thermique | Exigence |
+| T16 | Température de 25 °C | Acquittement possible | Exigence |
+| T18 | Initialisation normale | INIT puis PRÊT | Exigence |
+| T18 | Module absent | DÉFAUT, moteur interdit | Exigence |
+
+## Partie II — Mode essai
+
+| Commande | Fonction | Réaction attendue |
+|---|---|---|
+| m | Activation du mode essai | Indication sur le tableau de bord |
+| 1 | Température de 42 °C | Limitation |
+| 2 | Température de 52 °C | Arrêt thermique |
+| 3 | Température de 25 °C | Acquittement possible |
+| h | Humidité simulée | Limitation ou retour normal |
+| s | Sens de rotation incorrect | DÉFAUT |
+| n | Absence de fronts | DÉFAUT |
+| d | Défaut de communication | Traitement sécurisé |
+| c | Autotest des sections critiques | Vérification de PRIMASK |
+| e | Rafale d'événements | Vérification de la FIFO |
+| g | Trace de l'automate | Comparaison entre plateformes |
+
+Le mode essai permet de provoquer des conditions particulières sans débrancher les composants physiques ni compromettre les mécanismes de sécurité.
+
+## Partie II — Tableau des essais T11 à T18
+
+| Essai | Critère ou résultat de référence | Verdict |
+|---|---|---|
+| T11 — File et sections critiques | 32 entrées, masquage maximal de 200 cycles | Mesures à confirmer |
+| T12 — Automate | Déterminisme, complétude et invariants | Rapport du vérificateur à joindre |
+| T13 — Trajet autonome | 105 tours | Trace à confirmer |
+| T14 — Régulation PI | Erreur inférieure ou égale à 10 % | Mesures à confirmer |
+| T15 — Encodeur | Détection du sens incorrect et de l'absence de fronts | Essais à confirmer |
+| T16 — Thermique | Limitation, arrêt et acquittement | Essais à confirmer |
+| T17 — Portage | Windows, Linux et STM32 | Comparaison à confirmer |
+| T18 — Initialisation | INIT puis PRÊT, ou DÉFAUT si ressource absente | Trace à confirmer |
 
 ## Partie II — Portage (L5-C)
 
-| | Windows x86-64 | Linux x86-64 | STM32 |
+| Caractéristique | Windows x86-64 | Linux x86-64 | STM32 |
 |---|---|---|---|
-| Compilateur et version | | | |
-| Options | | | |
-| Tailles : `int`, `long`, pointeur, `size_t` | | | |
-| Fichiers remplacés (couche d'adaptation) | | | |
-| `test_evq` / `test_tableau` | | | |
-| `test_trajet` / `test_regul` / `test_surv` | | | |
-| `test_automate` (traces) | | | |
-| Rejeu de la trace du scénario `…` | | | |
-| Rejeu de la trace du scénario `…` | | | |
+| Compilateur | GCC | GCC | arm-none-eabi-gcc |
+| Standard C | GNU11 | GNU11 | GNU11 |
+| Architecture | x86-64 | x86-64 | ARM Cortex-M33 |
+| Taille int | 4 octets | 4 octets | 4 octets |
+| Taille long | 4 octets | 8 octets | 4 octets |
+| Taille pointeur | 8 octets | 8 octets | 4 octets |
+| Taille size_t | 8 octets | 8 octets | 4 octets |
+| Sections critiques | Adaptation C | Adaptation C | crit.s |
+| Accès matériels | Simulation | Simulation | CMSIS |
+| test_evq | À confirmer | À confirmer | Commande q |
+| test_tableau | À confirmer | À confirmer | Commande f |
+| test_trajet | À confirmer | À confirmer | Essai cible |
+| test_regul | À confirmer | À confirmer | Essai cible |
+| test_surv | À confirmer | À confirmer | Essai cible |
+| test_automate | À confirmer | À confirmer | Commande g |
+| Rejeu du scénario S2 | Prévu | Prévu | Prévu |
+| Rejeu du scénario S3 | Prévu | Prévu | Prévu |
 
-Différences observées et explication :
+### Différences observées et explication
+
+Les principales différences entre les plateformes concernent l'architecture du processeur, la taille de certains types et les méthodes d'accès au matériel.
+
+L'utilisation de types à largeur fixe permet de conserver une représentation cohérente des données sur les trois plateformes.
+
+La séparation entre le code applicatif et les pilotes facilite le portage. Les accès aux registres et les sections critiques ARM sont remplacés par des adaptations sur ordinateur hôte.
+
+Les simulations sur hôte ne reproduisent cependant pas entièrement les interruptions, les délais physiques des bus et la dynamique du moteur.
 
 ## Partie II — Décision collective et désaccord (L5-D)
 
-Décision technique prise en équipe :
+### Décision technique
 
 | Élément | Contenu |
 |---|---|
-| Question à trancher | |
-| Options envisagées | |
-| Critères | |
-| Choix et raison | |
-| Résultat observé après coup | |
+| Question à trancher | Correction du fonctionnement du TouchPad |
+| Options envisagées | Modification de tp_table, modification de main.c ou scrutation périodique |
+| Critères | Simplicité, sécurité, modularité et isolation du problème |
+| Choix | Corriger en priorité la correspondance des électrodes |
+| Justification | Éviter des modifications inutiles dans les autres modules |
+| Résultat | Plusieurs codes tactiles et changements de plafond visibles |
 
-Désaccord (réel, ou scénario de `dossier/scenario_desaccord.md`) :
+### Scénario de désaccord technique
 
 | Élément | Contenu |
 |---|---|
-| Objet du désaccord | |
-| Position de chacun | |
-| Démarche suivie | |
-| Issue | |
+| Objet | Choix de la méthode de diagnostic du TouchPad |
+| Première option | Modifier la table de correspondance |
+| Deuxième option | Utiliser une lecture périodique pour isoler le problème d'interruption |
+| Démarche | Comparer les avantages et les limites des deux solutions |
+| Critère principal | Identifier la cause avant de modifier plusieurs modules |
+| Issue | Privilégier la correction ciblée et conserver la scrutation comme méthode de diagnostic |
 
-## Partie II — Séances
+Ce scénario est reconstitué à partir des options techniques décrites dans le rapport.
 
-### Séance 2 — date : `…`
+## Partie II — Journal des séances
 
-- Objectifs :
-- Réalisé :
-- Problèmes rencontrés, hypothèses, essais :
-- Validations Git (auteur, identifiant, objet) :
-- À faire avant la séance 3 :
+### Séance 2 — 27 novembre 2026
+
+**Objectifs :**
+
+- Terminer l'intégration de la partie I.
+- Définir les états de l'automate.
+- Préparer la table de transitions.
+- Identifier les invariants de sécurité.
+- Préparer le jalon J3.
+
+**Travail réalisé et étudié :**
+
+- Définition des principaux états.
+- Étude des priorités.
+- Analyse des conditions d'arrêt et de reprise.
+- Étude de la correspondance entre événements et entrées.
+
+**Difficultés :**
+
+Les transitions doivent tenir compte de la disparition de la cause d'arrêt et de l'acquittement de l'utilisateur.
+
+**Solution :**
+
+Imposer un passage par l'état PRÊT avant tout nouveau démarrage.
+
+**Validations Git :**
+
+Historique de la table de transitions et du code généré à joindre.
 
 ### Entre les séances 2 et 3
 
-- Réalisé :
-- Validations Git :
+**Travail réalisé et étudié :**
 
-### Séance 3 — date : `…`
+- Calcul de la distance totale du trajet.
+- Calcul des fronts d'encodeur.
+- Étude de la régulation PI.
+- Préparation des sections critiques.
+- Étude des surveillances thermiques.
+- Préparation des scénarios de défaut.
+- Étude du portage entre les trois plateformes.
 
-- Objectifs :
-- Réalisé :
-- Problèmes rencontrés, hypothèses, essais :
-- Validations Git :
-- À faire avant la démonstration finale :
+**Validations Git :**
 
-### Démonstration finale — date : `…`
+Historique des modules trajet.c, regul.c, surv.c et crit.s à joindre.
 
-- Scénarios S1 à S5 : résultat de chacun
-- Questions posées et réponses à approfondir dans le rapport :
+### Séance 3 — 4 décembre 2026
 
-## Vidéo de présentation (énoncé, section 7.2)
+**Objectifs :**
 
-Durée visée : 7 à 10 minutes. Filmer les scénarios dès qu'ils fonctionnent, sans attendre la veille de la remise.
+- Intégrer les différentes composantes du projet.
+- Préparer la conduite manuelle et autonome.
+- Vérifier les mécanismes de sécurité.
+- Préparer les scénarios de la démonstration finale.
 
-| Séquence | Durée prévue | Qui parle | Ce qui est montré (véhicule, afficheur, télémétrie, code) | Tournée le |
-|---|---|---|---|---|
-| Présentation de l'équipe, du véhicule et de l'architecture | 1 min | | | |
-| Démonstration : conduite manuelle, trajet autonome, arrêt et reprise, E-Stop, défaut injecté | 4 min | | | |
-| Explication technique du membre A : `…` | 1 min 30 | | | |
-| Explication technique du membre B : `…` | 1 min 30 | | | |
-| Bilan : limites, ce qui serait fait autrement | 1 min | | | |
+**Travail réalisé et étudié :**
 
-Durée finale : `…` — fichier ou lien : `…` — outils de montage : `…`
+- Analyse de la communication entre les pilotes.
+- Étude de l'intégration de l'automate.
+- Préparation de la gestion des défauts.
+- Analyse de la télémétrie.
+- Vérification de la cohérence des valeurs environnementales.
+- Étude des conditions de reprise après un arrêt.
+
+**Difficultés :**
+
+- Gestion des événements prioritaires.
+- Incohérence de certaines sommes de contrôle XOR.
+- Vérification des délais de réaction.
+- Coordination des différents modules.
+
+**Solutions :**
+
+- Séparation des fonctions matérielles et applicatives.
+- Priorité accordée aux mécanismes de sécurité.
+- Validation progressive des composants.
+- Utilisation de la télémétrie et du débogueur.
+
+### Démonstration finale — 4 décembre 2026
+
+| Scénario | Description | Résultat disponible |
+|---|---|---|
+| S1 | Initialisation des modules | Téléchargement vérifié et terminal actif |
+| S2 | Conduite manuelle et plafond | Changements du plafond visibles |
+| S3 | Trajet autonome et reprise | Référence de 105 tours |
+| S4 | PIR et température | PWM nul après événement PIR |
+| S5 | E-Stop et défauts | Conditions de sécurité définies |
+
+### Points techniques à approfondir
+
+- Fonctionnement de PRIMASK.
+- Priorité de l'E-Stop.
+- Utilité des sections critiques.
+- Fonctionnement de la file FIFO.
+- Calcul de la vitesse.
+- Régulation PI.
+- Calcul de la somme XOR.
+- Vérification des invariants.
+- Mesure du délai réel de coupure du moteur.
+
+## Partie II — Matrice des exigences et des essais
+
+| Exigence | Fonction | Essai | Preuve |
+|---|---|---|---|
+| E1 | Communication I²C | T1 | A1 |
+| E2 | Extenseurs | T2 | A2 |
+| E3 | LCD et rétroéclairage | T3 | Rapport |
+| E4 | TouchPad | T4 | A3 |
+| E5 | Commandes tactiles | T5 | A3 |
+| E6 | PIR | T6 | A4 |
+| E7 | Capteur environnemental | T7 | A2, A3, A5 à A8 |
+| E8 | Événements routiers | T8 | Rapport |
+| E9 | Gestion des priorités | T8 | Rapport |
+| E10 | Télémétrie et XOR | T9 | A2, A3 |
+| E11 | Essais hôte | T10 | Résultats à joindre |
+| E12 | Robustesse | T10 | Rapport |
+| E13 | Sections critiques | T11 | L5-A |
+| E14 | File d'événements | T11 | L5-A |
+| E15 | Automate vérifié | T12 | L5-B |
+| E16 | Trajet | T13 | Calculs |
+| E17 | Régulation | T14 | Rapport |
+| E18 | Surveillance encodeur | T15 | Exigence |
+| E19 | Surveillance thermique | T16 | Exigence |
+| E20 | Mode essai | T15, T16 | Exigence |
+| E21 | Télémétrie étendue et portage | T17 | L5-C |
+| E22 | Initialisation et non-régression | T18 | Rapport |
+
+## Échéancier du projet
+
+| Jalon | Date prévue | Activité |
+|---|---|---|
+| J2 | 13 novembre 2026 | Validation du laboratoire 3 |
+| Séance 1 | 20 novembre 2026 | Développement de la partie I |
+| Séance 2 | 27 novembre 2026 | Intégration des périphériques |
+| J3 | 27 novembre 2026 | Vérification de l'automate |
+| Séance 3 | 4 décembre 2026 | Intégration finale |
+| Démonstration finale | 4 décembre 2026 | Scénarios S1 à S5 |
+| Remise finale | 9 décembre 2026 | Rapport et dossier final |
+
+## Vidéo de présentation
+
+| Séquence | Durée prévue | Présentateur proposé | Contenu |
+|---|---|---|---|
+| Introduction | 1 min | Christelle et Natalia | Présentation du véhicule et du projet |
+| Démonstration | 4 min | Christelle et Natalia | Conduite, arrêt, reprise et défauts |
+| Explication technique 1 | 1 min 30 | Christelle | I²C, LCD et TouchPad |
+| Explication technique 2 | 1 min 30 | Natalia | File, automate et sections critiques |
+| Conclusion | 1 min | Christelle et Natalia | Résultats et limites |
+| Total | 9 min | Équipe | Présentation complète |
+
+**Durée prévue :** 9 minutes.  
+**Fichier :** Vidéo de présentation du projet final.  
+**Durée réelle et lien :** À joindre.
 
 ## Sources et outils
 
-| Source ou outil | Usage |
+| Source ou outil | Utilisation |
 |---|---|
-| Compléments du laboratoire 4 et du projet | |
-| Outil `automate.py` | |
-| Corrigé du laboratoire 3 (le cas échéant) | |
-| Fiches techniques, manuel | |
-| Outils d'IA générative (outil, version, usage) ou « aucun usage » | |
+| Énoncé du projet final CEG 3536 | Exigences et critères de validation |
+| Compléments du laboratoire 4 | Pilotes et interfaces |
+| Compléments du laboratoire 5 | Automate et intégration |
+| Laboratoire 3 | Commande moteur et acquisition |
+| STM32CubeIDE | Développement et compilation |
+| GCC | Compilation sur hôte |
+| Python 3 | Vérification et génération de l'automate |
+| automate.py | Vérification formelle et génération C |
+| Git et GitHub | Gestion des versions et travail collaboratif |
+| RM0438 | Documentation du microcontrôleur |
+| DS12737 | Configuration des broches |
+| Documentation MPR121 | Configuration du TouchPad |
+| Documentation BME680 | Capteur environnemental |
+| ChatGPT, OpenAI GPT-6.2 | Assistance à la rédaction, à la compréhension du code et aux calculs |
+
+## Bilan final
+
+Ce projet nous a permis d'intégrer les différentes connaissances acquises durant le cours d'architecture des ordinateurs II dans un système embarqué complet.
+
+La première partie nous a permis d'approfondir la communication avec différents périphériques à travers les bus I²C et SPI, la gestion des interruptions et la conception d'un tableau de bord.
+
+La deuxième partie nous a permis d'étudier l'utilisation des sections critiques, des files d'événements, des automates formels et de la régulation de vitesse.
+
+Les difficultés rencontrées avec le TouchPad nous ont particulièrement permis de développer une démarche de diagnostic progressive, en distinguant les problèmes matériels, les problèmes de communication et les problèmes logiciels.
+
+L'utilisation complémentaire du langage C et de l'assembleur ARM nous a permis de mieux comprendre les avantages de la modularité, de la gestion précise des ressources matérielles et de la protection des données partagées.
+
+Nous avons également approfondi notre compréhension des mécanismes de sécurité, notamment la priorité de l'E-Stop, l'arrêt lors d'un défaut et les conditions nécessaires à la reprise du véhicule.
+
+Les résultats disponibles montrent le fonctionnement de plusieurs composantes du système. Des validations supplémentaires concernant les temps de réaction, la somme XOR, les traces de l'automate et les essais de portage permettraient de compléter la validation expérimentale.
+
+Finalement, ce projet nous a permis de développer nos compétences techniques, notre autonomie, notre capacité de résolution de problèmes et notre travail en équipe.
+
+---
+
+**Christelle Ilunga et Natalia Proano Gallegos**  
+**Groupe 13 — CEG 3536**  
+**Université d'Ottawa — Automne 2026**
+
